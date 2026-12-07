@@ -29,8 +29,8 @@ describe('Sistem Kuis Berhadiah Koin (Quiz System)', () => {
     expect(q3).toBeDefined();
     expect(q3.type).toBe('essay');
     expect(q3.question).toContain('Penemu Game Ludo');
-    expect(q3.correctTextAnswers).toContain('alfred collier');
     expect(q3.correctTextAnswers).toContain('alfred collier 1896');
+    expect(q3.correctTextAnswers).toContain('Alfred Collier, 1896');
 
     // Soal 4: Kepala toko J di Superindo (Miftahus Syukron Al Rasyid)
     const q4 = ootQuestions.find((q) => q.id === 'oot-4')!;

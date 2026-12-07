@@ -74,7 +74,7 @@ export const QUIZ_QUESTIONS: readonly QuizQuestion[] = [
       'alfred collier (1896)',
       '1896, alfred collier',
       '1896 alfred collier',
-      'alfred collier',
+      'Alfred Collier, 1896',
     ],
     explanation: 'Game Ludo modern diciptakan dan dipatenkan oleh Alfred Collier di Inggris pada tahun 1896!',
   },
