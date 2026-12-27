@@ -123,7 +123,7 @@ export function IslandDetails() {
           castShadow
           receiveShadow
         >
-          <meshStandardMaterial vertexColors roughness={0.92} flatShading />
+          <meshStandardMaterial vertexColors roughness={0.88} />
         </mesh>
       ))}
     </group>

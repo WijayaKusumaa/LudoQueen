@@ -1,6 +1,7 @@
-import { Environment, Lightformer } from '@react-three/drei';
+import { ContactShadows, Environment, Lightformer } from '@react-three/drei';
 import { ArenaScenery, ARENA_LIGHT } from './ArenaScenery';
 import { AtmosphericSky } from './AtmosphericSky';
+import { PostEffects } from './PostEffects';
 import { AmbientGpuParticles } from '../animation/GpuParticles';
 import { useCustomization } from '../customization';
 import { BoardTiles } from './BoardTiles';
@@ -40,10 +41,20 @@ export function BoardScene({ resetToken, animate }: BoardSceneProps) {
         shadow-normalBias={0.025}
         shadow-radius={3}
       />
-      <Environment resolution={64} environmentIntensity={0.35}>
-        <Lightformer form="rect" intensity={2.2} color="#fff0d4" position={[-6, 8, 6]} scale={[10, 6, 1]} target={[0, 0, 0]} />
-        <Lightformer form="rect" intensity={0.8} color="#bfe8f0" position={[8, 4, -6]} scale={[10, 4, 1]} target={[0, 0, 0]} />
+      <Environment resolution={128} environmentIntensity={0.55}>
+        <Lightformer form="circle" intensity={3.2} color={L.sun} position={[-9, 14, 10]} scale={[7, 7, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={1.1} color={L.sky} position={[0, 12, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[20, 20, 1]} />
+        <Lightformer form="rect" intensity={0.95} color={L.ground} position={[10, 4, -8]} scale={[12, 5, 1]} target={[0, 0, 0]} />
       </Environment>
+
+      <ContactShadows
+        position={[0, 0.01, 0]}
+        opacity={0.35}
+        scale={22}
+        blur={1.8}
+        far={3.5}
+        frames={1}
+      />
 
       <Ocean animate={animate} />
       <AtmosphericSky />
@@ -60,6 +71,7 @@ export function BoardScene({ resetToken, animate }: BoardSceneProps) {
       <GameLayer animate={animate} />
 
       <GameCamera resetToken={resetToken} />
+      <PostEffects />
     </>
   );
 }

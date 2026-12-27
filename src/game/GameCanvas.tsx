@@ -1,5 +1,5 @@
 import { Canvas } from '@react-three/fiber';
-import { NeutralToneMapping } from 'three';
+import { ACESFilmicToneMapping } from 'three';
 import { BoardScene } from './board/BoardScene';
 
 import { refreshAllCanvasTextures } from './board/boardTextures';
@@ -19,8 +19,8 @@ export default function GameCanvas({ resetToken, animate, onReady }: GameCanvasP
       camera={{ fov: 38, position: [0, 20, 12] }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       onCreated={({ gl }) => {
-        gl.toneMapping = NeutralToneMapping;
-        gl.toneMappingExposure = 1;
+        gl.toneMapping = ACESFilmicToneMapping;
+        gl.toneMappingExposure = 1.04;
         gl.domElement.addEventListener('webglcontextrestored', () => {
           refreshAllCanvasTextures();
         });
