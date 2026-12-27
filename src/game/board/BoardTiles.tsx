@@ -5,6 +5,7 @@ import { buildBoardCells } from './boardLayout';
 import { HEIGHTS, TILE_SIZE, gridToWorld } from './boardCoordinates';
 import { PLAYER_THEME } from '../palette';
 import { useCustomization } from '../customization';
+import { makeStonePBRMaps } from './boardTextures';
 
 /** Variasi deterministik 0..1 per sel agar ubin tidak seragam. */
 function cellNoise(col: number, row: number): number {
@@ -17,6 +18,7 @@ export function BoardTiles() {
   const ref = useRef<InstancedMesh>(null);
   const { arenaDef } = useCustomization();
   const cells = useMemo(() => buildBoardCells(), []);
+  const pbr = useMemo(() => makeStonePBRMaps(), []);
   const geometry = useMemo(() => {
     const height = 0.2;
     const g = new RoundedBoxGeometry(TILE_SIZE, height, TILE_SIZE, 3, 0.045);
@@ -51,7 +53,13 @@ export function BoardTiles() {
 
   return (
     <instancedMesh ref={ref} args={[geometry, undefined, cells.length]} castShadow receiveShadow>
-      <meshStandardMaterial roughness={0.82} metalness={0} />
+      <meshStandardMaterial
+        roughness={0.78}
+        metalness={0.04}
+        normalMap={pbr.normalMap}
+        normalScale={[0.35, 0.35]}
+        roughnessMap={pbr.roughnessMap}
+      />
     </instancedMesh>
   );
 }

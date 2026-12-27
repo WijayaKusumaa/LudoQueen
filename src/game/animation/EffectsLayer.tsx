@@ -10,6 +10,7 @@ import { useFrame } from '@react-three/fiber';
 import { DoubleSide, Mesh, MeshBasicMaterial, RingGeometry } from 'three';
 import { EFFECT_MS, type PresentationController } from './presentation';
 import { PLAYER_THEME } from '../palette';
+import { BurstGpuParticles } from './GpuParticles';
 
 const POOL = 8;
 
@@ -65,6 +66,7 @@ export function EffectsLayer({ presentation }: { presentation: PresentationContr
 
   return (
     <>
+      <BurstGpuParticles presentation={presentation} />
       {materials.map((material, i) => (
         <mesh
           key={i}

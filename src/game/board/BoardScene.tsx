@@ -1,5 +1,7 @@
 import { Environment, Lightformer } from '@react-three/drei';
 import { ArenaScenery, ARENA_LIGHT } from './ArenaScenery';
+import { AtmosphericSky } from './AtmosphericSky';
+import { AmbientGpuParticles } from '../animation/GpuParticles';
 import { useCustomization } from '../customization';
 import { BoardTiles } from './BoardTiles';
 import { CenterDestination } from './CenterDestination';
@@ -44,6 +46,7 @@ export function BoardScene({ resetToken, animate }: BoardSceneProps) {
       </Environment>
 
       <Ocean animate={animate} />
+      <AtmosphericSky />
       <CrossIsland />
       <HomeBases />
       <BoardTiles />
@@ -51,6 +54,7 @@ export function BoardScene({ resetToken, animate }: BoardSceneProps) {
       <CenterDestination />
       <IslandDetails />
       <ArenaScenery animate={animate} />
+      <AmbientGpuParticles animate={animate} />
 
       {/* Game pieces and dice — driven by engine state + animation queue */}
       <GameLayer animate={animate} />

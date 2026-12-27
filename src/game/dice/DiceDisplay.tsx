@@ -45,6 +45,31 @@ const DOT_POSITIONS: Record<number, Array<[number, number]>> = {
 };
 
 const faceTextureCache = new Map<string, CanvasTexture>();
+const faceBumpCache = new Map<number, CanvasTexture>();
+
+function makeFaceBumpTexture(value: number): CanvasTexture {
+  let t = faceBumpCache.get(value);
+  if (t) return t;
+  const S = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = S;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#c8c8c8';
+  ctx.fillRect(0, 0, S, S);
+  ctx.strokeStyle = '#909090';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(3, 3, S - 6, S - 6);
+  ctx.fillStyle = '#262626';
+  const r = value === 1 ? S * 0.115 : S * 0.085;
+  for (const [u, v] of DOT_POSITIONS[value] ?? []) {
+    ctx.beginPath();
+    ctx.arc(u * S, v * S, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  t = new CanvasTexture(canvas);
+  faceBumpCache.set(value, t);
+  return registerCanvasTexture(t);
+}
 
 function makeFaceTexture(value: number, skin: DiceSkinDef): CanvasTexture {
   const key = `${skin.id}:${value}`;
@@ -96,6 +121,7 @@ const FACE_QUATS: Record<number, Quaternion> = Object.fromEntries(
 
 const SIZE = 0.72;
 const REST_Y = 0.5;
+const GHOST_COUNT = 4;
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
 // ─── Komponen ─────────────────────────────────────────────────────────────────
@@ -121,29 +147,49 @@ export function DiceDisplay({ value, player, canRoll, animate, presentation, onR
   const wasRolling = useRef(false);
   const spin = useMemo(() => new Quaternion(), []);
   const euler = useMemo(() => new Euler(), []);
+  const ghostRefs = useRef<Array<Mesh | null>>([]);
 
   const faceTextures = useMemo(
     () => [1, 2, 3, 4, 5, 6].map((v) => makeFaceTexture(v, diceDef)),
     [diceDef],
   );
+  const faceBumps = useMemo(
+    () => [1, 2, 3, 4, 5, 6].map((v) => makeFaceBumpTexture(v)),
+    [],
+  );
   const diceGeo = useMemo(() => new RoundedBoxGeometry(SIZE, SIZE, SIZE, 4, 0.09), []);
   const diceMaterials = useMemo(() => {
     const { roughness, metalness } = diceDef.colors;
-    return [
-      // +X: face 4
-      new MeshPhysicalMaterial({ color: '#ffffff', map: faceTextures[3], roughness, metalness }),
-      // -X: face 3
-      new MeshPhysicalMaterial({ color: '#ffffff', map: faceTextures[2], roughness, metalness }),
-      // +Y: face 1
-      new MeshPhysicalMaterial({ color: '#ffffff', map: faceTextures[0], roughness, metalness }),
-      // -Y: face 6
-      new MeshPhysicalMaterial({ color: '#ffffff', map: faceTextures[5], roughness, metalness }),
-      // +Z: face 5
-      new MeshPhysicalMaterial({ color: '#ffffff', map: faceTextures[4], roughness, metalness }),
-      // -Z: face 2
-      new MeshPhysicalMaterial({ color: '#ffffff', map: faceTextures[1], roughness, metalness }),
-    ];
-  }, [faceTextures, diceDef]);
+    const order = [3, 2, 0, 5, 4, 1]; // +X=4, -X=3, +Y=1, -Y=6, +Z=5, -Z=2
+    return order.map(
+      (idx) =>
+        new MeshPhysicalMaterial({
+          color: '#ffffff',
+          map: faceTextures[idx],
+          bumpMap: faceBumps[idx],
+          bumpScale: 0.025,
+          roughness,
+          metalness,
+          clearcoat: 0.4,
+          clearcoatRoughness: 0.25,
+        }),
+    );
+  }, [faceTextures, faceBumps, diceDef]);
+
+  const ghostMaterials = useMemo(
+    () =>
+      Array.from(
+        { length: GHOST_COUNT },
+        () =>
+          new MeshBasicMaterial({
+            color: diceDef.colors.body,
+            transparent: true,
+            opacity: 0,
+            depthWrite: false,
+          }),
+      ),
+    [diceDef.colors.body],
+  );
 
   const ringGeo = useMemo(() => new RingGeometry(0.62, 0.78, 40), []);
   const ringMat = useMemo(
@@ -154,11 +200,12 @@ export function DiceDisplay({ value, player, canRoll, animate, presentation, onR
     () => () => {
       diceGeo.dispose();
       diceMaterials.forEach((m) => m.dispose());
+      ghostMaterials.forEach((m) => m.dispose());
       ringGeo.dispose();
       ringMat.dispose();
       if (hovered.current) document.body.style.cursor = '';
     },
-    [diceGeo, diceMaterials, ringGeo, ringMat],
+    [diceGeo, diceMaterials, ghostMaterials, ringGeo, ringMat],
   );
   useEffect(() => {
     ringMat.color.set(PLAYER_THEME[player].light);
@@ -175,19 +222,44 @@ export function DiceDisplay({ value, player, canRoll, animate, presentation, onR
 
     if (progress !== null) {
       if (!wasRolling.current) seed.current = Math.random() * 10;
-      // Putaran melambat (ease-out) dan berpadu mulus ke muka hasil engine.
-      const left = (1 - progress) * (1 - progress);
-      const a = left * Math.PI * 6;
-      euler.set(a + seed.current, a * 0.7, a * 0.4);
-      spin.setFromEuler(euler);
-      g.quaternion.copy(spin).slerp(target, smooth(Math.min(Math.max((progress - 0.45) / 0.55, 0), 1)));
-      g.position.y = REST_Y + Math.sin(progress * Math.PI) * 0.3;
+      const evalPose = (p: number, outQ: Quaternion): number => {
+        const clamped = Math.min(Math.max(p, 0), 1);
+        const left = (1 - clamped) * (1 - clamped);
+        const a = left * Math.PI * 6;
+        euler.set(a + seed.current, a * 0.7, a * 0.4);
+        spin.setFromEuler(euler);
+        outQ.copy(spin).slerp(target, smooth(Math.min(Math.max((clamped - 0.45) / 0.55, 0), 1)));
+        return REST_Y + Math.sin(clamped * Math.PI) * 0.3;
+      };
+      g.position.y = evalPose(progress, g.quaternion);
       wasRolling.current = true;
+
+      // Motion blur ghost trail proporsional dengan kecepatan putar dadu
+      const speedFactor = Math.max(0, 1 - progress * 1.15);
+      for (let i = 0; i < GHOST_COUNT; i++) {
+        const gm = ghostRefs.current[i];
+        if (!gm) continue;
+        if (animate && speedFactor > 0.04) {
+          const lagP = progress - (i + 1) * 0.022;
+          const lagY = evalPose(lagP, gm.quaternion);
+          gm.position.set(center.x, lagY, center.z);
+          const s = 1 - (i + 1) * 0.025;
+          gm.scale.setScalar(s);
+          ghostMaterials[i]!.opacity = speedFactor * (0.24 - i * 0.045);
+          gm.visible = true;
+        } else {
+          gm.visible = false;
+        }
+      }
     } else {
       wasRolling.current = false;
       g.quaternion.copy(target);
       const hoverY = hovered.current && canRoll ? 0.08 : 0;
       g.position.y += (REST_Y + hoverY - g.position.y) * (animate ? 0.2 : 1);
+      for (let i = 0; i < GHOST_COUNT; i++) {
+        const gm = ghostRefs.current[i];
+        if (gm) gm.visible = false;
+      }
     }
 
     const ring = ringRef.current;
@@ -204,6 +276,21 @@ export function DiceDisplay({ value, player, canRoll, animate, presentation, onR
 
   return (
     <>
+      {/* Motion blur ghosts selama dadu berguling cepat */}
+      {ghostMaterials.map((mat, i) => (
+        <mesh
+          key={`ghost-${i}`}
+          ref={(m) => {
+            ghostRefs.current[i] = m;
+          }}
+          geometry={diceGeo}
+          material={mat}
+          visible={false}
+          renderOrder={4}
+          raycast={() => null}
+        />
+      ))}
+
       {/* Cincin penanda "lempar di sini" berwarna pemain aktif (rata di tanah) */}
       <mesh
         ref={ringRef}

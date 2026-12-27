@@ -11,7 +11,7 @@
  * - cute: Adorable bear pawn with bear ears, cute face & jelly squash-and-stretch
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { Mesh, Group } from 'three';
 import {
@@ -360,6 +360,7 @@ export interface AnimatedPawnProps {
 
 const HOVER_LIFT = 0.12;
 const PULSE_HZ = 1.4;
+const PAWN_BLUR_SAMPLES = 3;
 
 export function AnimatedPawn({
   color,
@@ -377,6 +378,26 @@ export function AnimatedPawn({
   const ringRef = useRef<Mesh>(null!);
   const skinGroupRef = useRef<Group>(null!);
   const hovered = useRef(false);
+  const blurRefs = useRef<Array<Mesh | null>>([]);
+  const prevPos = useRef<[number, number, number] | null>(null);
+  const smoothVel = useRef<[number, number, number]>([0, 0, 0]);
+
+  const blurMats = useMemo(
+    () =>
+      Array.from(
+        { length: PAWN_BLUR_SAMPLES },
+        () =>
+          new MeshBasicMaterial({
+            color: PLAYER_THEME[color].light,
+            transparent: true,
+            opacity: 0,
+            depthWrite: false,
+          }),
+      ),
+    [color],
+  );
+
+  useEffect(() => () => blurMats.forEach((m) => m.dispose()), [blurMats]);
 
   // Sub-element animation refs
   const crystalInnerRef = useRef<Mesh>(null!);
@@ -411,6 +432,41 @@ export function AnimatedPawn({
     if (celebrate && animate) lift += Math.max(0, Math.sin(t * 3.2 - pawnIdx * 0.9)) * 0.14;
     g.position.set(x, y + lift, z);
     g.scale.setScalar(scale);
+
+    // Velocity-based Motion Blur trail saat pion melompat/ditangkap
+    const prev = prevPos.current;
+    if (prev && animate) {
+      const vx = x - prev[0];
+      const vy = y - prev[1];
+      const vz = z - prev[2];
+      smoothVel.current[0] += (vx - smoothVel.current[0]) * 0.45;
+      smoothVel.current[1] += (vy - smoothVel.current[1]) * 0.45;
+      smoothVel.current[2] += (vz - smoothVel.current[2]) * 0.45;
+    } else {
+      smoothVel.current[0] = 0;
+      smoothVel.current[1] = 0;
+      smoothVel.current[2] = 0;
+    }
+    prevPos.current = [x, y, z];
+
+    const speed = Math.hypot(smoothVel.current[0], smoothVel.current[1], smoothVel.current[2]);
+    for (let i = 0; i < PAWN_BLUR_SAMPLES; i++) {
+      const bm = blurRefs.current[i];
+      if (!bm) continue;
+      if (animate && speed > 0.015) {
+        const lag = (i + 1) * 1.15;
+        bm.position.set(
+          -smoothVel.current[0] * lag,
+          -smoothVel.current[1] * lag,
+          -smoothVel.current[2] * lag,
+        );
+        bm.scale.setScalar(1 - (i + 1) * 0.06);
+        blurMats[i]!.opacity = Math.min(speed * 3.2, 1) * (0.24 - i * 0.06);
+        bm.visible = true;
+      } else {
+        bm.visible = false;
+      }
+    }
 
     // Hop detection
     const hopHeight = Math.max(0, y - rest[1]);
@@ -560,6 +616,21 @@ export function AnimatedPawn({
           raycast={() => null}
         />
       )}
+
+      {/* Motion blur trail saat pion melompat cepat */}
+      {blurMats.map((mat, i) => (
+        <mesh
+          key={`blur-${i}`}
+          ref={(m) => {
+            blurRefs.current[i] = m;
+          }}
+          geometry={getClassicGeo()}
+          material={mat}
+          visible={false}
+          renderOrder={4}
+          raycast={() => null}
+        />
+      ))}
 
       {/* Model Pion dengan Sub-Elemen & Animasi Khusus */}
       <group ref={skinGroupRef}>

@@ -9,7 +9,7 @@ import {
   ISLAND_HALF_EXTENT,
   gridToWorld,
 } from './boardCoordinates';
-import { makeGrassTexture } from './boardTextures';
+import { makeGrassBumpTexture, makeGrassTexture } from './boardTextures';
 import { PLAYER_THEME } from '../palette';
 import { useCustomization } from '../customization';
 
@@ -28,6 +28,7 @@ const SOIL_H = 0.42;
 /** Lempeng terrain: lapisan rumput bertepi bulat di atas lapisan tanah. */
 function Slab({ width, depth, grass }: { width: number; depth: number; grass: Texture }) {
   const { arenaDef } = useCustomization();
+  const bump = useMemo(() => makeGrassBumpTexture(), []);
   return (
     <group>
       <RoundedBox
@@ -41,7 +42,9 @@ function Slab({ width, depth, grass }: { width: number; depth: number; grass: Te
         <meshStandardMaterial
           color={arenaDef.colors.grass}
           {...(arenaDef.id === 'classic' || arenaDef.id === 'forest' ? { map: grass } : {})}
-          roughness={0.95}
+          bumpMap={bump}
+          bumpScale={0.018}
+          roughness={0.92}
         />
       </RoundedBox>
       <RoundedBox
@@ -51,7 +54,7 @@ function Slab({ width, depth, grass }: { width: number; depth: number; grass: Te
         position={[0, HEIGHTS.groundTop - GRASS_H - SOIL_H / 2 + 0.02, 0]}
         receiveShadow
       >
-        <meshStandardMaterial color={arenaDef.colors.soil} roughness={1} />
+        <meshStandardMaterial color={arenaDef.colors.soil} bumpMap={bump} bumpScale={0.025} roughness={0.98} />
       </RoundedBox>
     </group>
   );
